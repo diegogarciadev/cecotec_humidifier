@@ -72,6 +72,7 @@ class BLECoordinator(DataUpdateCoordinator):
         self._effect = None
         self._connected = False
         self._available = False
+        self._reconnect_task = None
         self._polling_unsub = None
         self._unsub_bluetooth = None
         self._device_info = self._detect_device_info()
@@ -298,7 +299,7 @@ class BLECoordinator(DataUpdateCoordinator):
         if self.client is None or not self.client.is_connected:
             _LOGGER.debug("Humidifier %s disconnected, trying to reconnect...", self.address)
             self._connected = False
-            self.hass.create_task(self._async_reconnect())
+            self._schedule_reconnect()
         else:
             _LOGGER.debug("Humidifier %s still connected", self.address)
             self._connected = True
@@ -318,9 +319,22 @@ class BLECoordinator(DataUpdateCoordinator):
       if self.client and not self.client.is_connected:
         _LOGGER.warning("BLE humidifier disconnected")
         self.device = device
-        self.hass.create_task(self._async_reconnect())
+        self._schedule_reconnect()
 
       self.async_set_updated_data(None)
+
+    def _schedule_reconnect(self):
+      """Schedule reconnection only if no other attempt is running."""
+
+      if self._connected:
+          return
+
+      if self._reconnect_task and not self._reconnect_task.done():
+          return
+
+      self._reconnect_task = self.hass.async_create_task(
+          self._async_reconnect()
+      )
 
     async def _async_reconnect(self):
       if self._connected:
