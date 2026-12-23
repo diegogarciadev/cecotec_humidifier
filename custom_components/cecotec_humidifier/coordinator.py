@@ -210,71 +210,94 @@ class BLECoordinator(DataUpdateCoordinator):
             self._polling_unsub = None
 
     def _notification_handler(self, sender, data: bytearray):
-        command = data.hex().upper()
-        _LOGGER.debug("Notification received: %s", command)
-        if command[0:4] == "BBF5":
-          _LOGGER.debug("Fog message")
-          #ON-OFF
-          _LOGGER.debug("ON-OFF: %s", command[4:6])
-          if command[4:6] == "01":
-             self._fan_on = True
-          elif command[4:6] == "00":
-             self._fan_on = False
-          #TIME
-          _LOGGER.debug("TIME: %s", command[6:10])
-          self._remaining_timer_minutes = int(command[6:10], 16)
-          hours_left = self._remaining_timer_minutes // 60
-          _LOGGER.debug("REMAINING MIN: %s", self._remaining_timer_minutes)
-          if self._remaining_timer_minutes == 0:
-              self._timer_hours = None
-          else:
-              self._timer_hours = math.ceil(self._remaining_timer_minutes / 60)
-          _LOGGER.debug("HOURS LEFT: %s", self._timer_hours)
-          #FOG WORK MODE
-          _LOGGER.debug("FOG WORK MODE: %s", command[10:12])
-          if command[10:12] == "01":
-             self._continuous = True
-          elif command[10:12] == "02":
-             self._continuous = False
-          #FOG MODEL
-          _LOGGER.debug("FOG MODEL: %s", command[12:14])
-          if command[12:14] == "01":
-             self._preset_mode = DEVICE_FAN_MODE_LOW
-          elif command[12:14] == "02":
-             self._preset_mode = DEVICE_FAN_MODE_MEDIUM
-          elif command[12:14] == "03":
-             self._preset_mode = DEVICE_FAN_MODE_HIGH
-        elif command[0:4] == "BBF9":
-          #_LOGGER.debug("Light message")
-          #ON-OFF
-          #_LOGGER.debug("ON-OFF: %s", command[4:6])
-          if command[4:6] == "01":
-             self._light_on = True
-          elif command[4:6] == "00":
-             self._light_on = False
-          #RGB
-          #_LOGGER.debug("RGB: %s", command[6:12])
-          self._rgb_color = (int(command[6:8], 16), int(command[8:10], 16), int(command[10:12], 16))
-          #LIGHT MODE
-          #_LOGGER.debug("LIGHT MODE: %s", int(command[12:14], 16))
-          light_mode = int(command[12:14], 16)
-          #BRIGHTNESS
-          #_LOGGER.debug("BRIGHTNESS: %s", int(command[14:16], 16))
-          self._brightness = int(command[14:16], 16)
-          #LIGHT SEQUENCE
-          #_LOGGER.debug("LIGHT SEQUENCE: %s", int(command[16:18], 16))
-          #_LOGGER.debug("LIGHT EFFECT: %s", DEVICE_LIGHT_COLORS[command[16:18]])
-          self._effect = DEVICE_LIGHT_COLORS[command[16:18]]
-          if light_mode == 1:
-             #_LOGGER.debug("Color cambiante")
-             self._rgb_color = (255, 255, 255)
-             self._effect = DEVICE_LIGHT_EFFECT_CHANGING
-          else:
-             if int(command[16:18], 16) > 6:
-                self._effect = None
+      command = data.hex().upper()
+
+      _LOGGER.debug("Notification received: %s", command)
+
+      # Validate minimum packet length
+      if len(data) < 9:
+        _LOGGER.warning(
+          "Ignoring incomplete Bluetooth notification: %s",
+          command
+        )
+        return
+
+      # Validate supported notification types
+      if command[:4] not in ("BBF5", "BBF9"):
+        _LOGGER.debug(
+          "Ignoring unknown Bluetooth notification: %s",
+          command
+        )
+        return
+
+      if command[0:4] == "BBF5":
+        _LOGGER.debug("Fog message")
+        #ON-OFF
+        _LOGGER.debug("ON-OFF: %s", command[4:6])
+        if command[4:6] == "01":
+            self._fan_on = True
+        elif command[4:6] == "00":
+            self._fan_on = False
+        #TIME
+        _LOGGER.debug("TIME: %s", command[6:10])
+        self._remaining_timer_minutes = int(command[6:10], 16)
+        hours_left = self._remaining_timer_minutes // 60
+        _LOGGER.debug("REMAINING MIN: %s", self._remaining_timer_minutes)
+        if self._remaining_timer_minutes == 0:
+            self._timer_hours = None
         else:
-          _LOGGER.debug("Data: %s", command[0:4])
-        self.update_state()
+            self._timer_hours = math.ceil(self._remaining_timer_minutes / 60)
+        _LOGGER.debug("HOURS LEFT: %s", self._timer_hours)
+        #FOG WORK MODE
+        _LOGGER.debug("FOG WORK MODE: %s", command[10:12])
+        if command[10:12] == "01":
+            self._continuous = True
+        elif command[10:12] == "02":
+            self._continuous = False
+        #FOG MODEL
+        _LOGGER.debug("FOG MODEL: %s", command[12:14])
+        if command[12:14] == "01":
+            self._preset_mode = DEVICE_FAN_MODE_LOW
+        elif command[12:14] == "02":
+            self._preset_mode = DEVICE_FAN_MODE_MEDIUM
+        elif command[12:14] == "03":
+            self._preset_mode = DEVICE_FAN_MODE_HIGH
+      elif command[0:4] == "BBF9":
+        #_LOGGER.debug("Light message")
+        #ON-OFF
+        #_LOGGER.debug("ON-OFF: %s", command[4:6])
+        if command[4:6] == "01":
+            self._light_on = True
+        elif command[4:6] == "00":
+            self._light_on = False
+        #RGB
+        #_LOGGER.debug("RGB: %s", command[6:12])
+        self._rgb_color = (int(command[6:8], 16), int(command[8:10], 16), int(command[10:12], 16))
+        #LIGHT MODE
+        #_LOGGER.debug("LIGHT MODE: %s", int(command[12:14], 16))
+        light_mode = int(command[12:14], 16)
+        #BRIGHTNESS
+        #_LOGGER.debug("BRIGHTNESS: %s", int(command[14:16], 16))
+        self._brightness = int(command[14:16], 16)
+        #LIGHT SEQUENCE
+        #_LOGGER.debug("LIGHT SEQUENCE: %s", int(command[16:18], 16))
+        #_LOGGER.debug("LIGHT EFFECT: %s", DEVICE_LIGHT_COLORS[command[16:18]])
+        self._effect = DEVICE_LIGHT_COLORS.get(command[16:18])
+        if self._effect is None:
+          _LOGGER.debug(
+            "Unknown light effect code: %s",
+            command[16:18]
+          )
+        if light_mode == 1:
+            #_LOGGER.debug("Color cambiante")
+            self._rgb_color = (255, 255, 255)
+            self._effect = DEVICE_LIGHT_EFFECT_CHANGING
+        else:
+            if int(command[16:18], 16) > 6:
+              self._effect = None
+      else:
+        _LOGGER.debug("Data: %s", command[0:4])
+      self.update_state()
 
     async def send_command(self, command: bytes):
         if self.client and self.client.is_connected:
