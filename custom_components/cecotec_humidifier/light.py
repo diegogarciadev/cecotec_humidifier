@@ -126,6 +126,10 @@ class CecotecHumidifierLight(CoordinatorEntity, LightEntity):
         self.coordinator.update_state()
         self.async_write_ha_state()
 
+        # Query actual light state for debugging
+        command = bytes.fromhex("AAF90000000000000000FF73")
+        await self.coordinator.send_command(command)
+
     async def async_turn_off(self, **kwargs):
         self.coordinator._light_on = False
         self.coordinator._effect = None
