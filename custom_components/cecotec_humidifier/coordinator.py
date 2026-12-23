@@ -300,9 +300,30 @@ class BLECoordinator(DataUpdateCoordinator):
       self.update_state()
 
     async def send_command(self, command: bytes):
-        if self.client and self.client.is_connected:
-            await self.client.write_gatt_char(self.uuid_write, command, response=False)
-            _LOGGER.debug("Command sent: %s", command.hex())
+      command_hex = command.hex().upper()
+
+      _LOGGER.debug("BLE TX requested: %s", command_hex)
+
+      if not self.client or not self.client.is_connected:
+        _LOGGER.warning(
+            "BLE TX skipped (device disconnected): %s",
+            command_hex
+        )
+        return
+
+      try:
+        await self.client.write_gatt_char(
+          self.uuid_write,
+          command,
+          response=False
+        )
+        _LOGGER.debug("BLE TX completed: %s", command_hex)
+      except Exception:
+        _LOGGER.exception(
+          "BLE TX failed: %s",
+          command_hex
+        )
+        raise
 
     @callback
     def _async_check_availability(self, now):
