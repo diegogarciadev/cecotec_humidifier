@@ -49,25 +49,40 @@ class CecotecHumidifierTimerSelect(CoordinatorEntity, SelectEntity):
         return self.coordinator.device_info
 
     async def async_select_option(self, option: str) -> None:
-        #If self.coordinator._fan_on in availave property, this if is ignored as is always false
-        if not self.coordinator._fan_on:
-            _LOGGER.debug("Fan powered off, timer without effect")
-            return
-        if option == "off":
-            self.coordinator._timer_hours = None
-            self.coordinator._remaining_timer_minutes = 0
-            #Set continuous mode before power off
-            if not self.coordinator._continuous:
-                await self.coordinator.send_command(bytes.fromhex("AAF30100000000000000FF73"))
-                self.coordinator._continuous = True
-            await self.coordinator.send_command(bytes.fromhex("AAF10000000000000000FF73"))
-            self.coordinator._fan_on = False
-            self.coordinator.update_state()
-        else:
-            hours = int(option.rstrip("h"))
-            _LOGGER.debug("Timer %s hours", hours)
-            self.coordinator._timer_hours = hours
-            self.coordinator.update_state()
-            command = f"AAF2{hours:02X}00000000000000FF73"
-            await self.coordinator.send_command(bytes.fromhex(command))
-        self.async_write_ha_state()
+      if not self.coordinator._fan_on:
+        _LOGGER.debug("Fan powered off, timer without effect")
+        return
+
+      if option not in self.options:
+        _LOGGER.warning("Invalid timer option: %s", option)
+        return
+
+      if option == DEVICE_DEFAULT_TIMER_OFF:
+        # Set continuous mode before power off
+        if not self.coordinator._continuous:
+          await self.coordinator.send_command(
+            bytes.fromhex("AAF30100000000000000FF73")
+          )
+          self.coordinator._continuous = True
+          self.coordinator.update_state()
+
+        await self.coordinator.send_command(
+          bytes.fromhex("AAF10000000000000000FF73")
+        )
+
+        self.coordinator._timer_hours = None
+        self.coordinator._remaining_timer_minutes = 0
+        self.coordinator._fan_on = False
+        self.coordinator.update_state()
+
+      else:
+        hours = int(option.rstrip("h"))
+        _LOGGER.debug("Timer %s hours", hours)
+
+        command = f"AAF2{hours:02X}00000000000000FF73"
+        await self.coordinator.send_command(bytes.fromhex(command))
+
+        self.coordinator._timer_hours = hours
+        self.coordinator.update_state()
+
+      self.async_write_ha_state()
