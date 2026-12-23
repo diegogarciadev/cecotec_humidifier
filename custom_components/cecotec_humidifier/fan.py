@@ -44,38 +44,43 @@ class CecotecHumidifierFan(CoordinatorEntity, FanEntity):
         return self.coordinator.device_info
 
     async def async_turn_on(self, speed: str = None, percentage: int = None, preset_mode: str = None, **kwargs):
-        self.coordinator._fan_on = True
-        self.coordinator.update_state()
-        await self.coordinator.send_command(bytes.fromhex("AAF10100000000000000FF73"))
+      await self.coordinator.send_command(bytes.fromhex("AAF10100000000000000FF73"))
+      self.coordinator._fan_on = True
+      self.coordinator.update_state()
 
     async def async_turn_off(self, **kwargs):
-        self.coordinator._timer_hours = None
-        self.coordinator._fan_on = False
-        self.coordinator._preset_mode = DEVICE_DEFAULT_FAN_MODE
-        self.coordinator._timer_hours = None
-        self.coordinator._remaining_timer_minutes = 0
-        #Set continuous mode before power off
-        if not self.coordinator._continuous:
-            await self.coordinator.send_command(bytes.fromhex("AAF30100000000000000FF73"))
-            self.coordinator._continuous = True
+      # Set continuous mode before power off
+      if not self.coordinator._continuous:
+        await self.coordinator.send_command(bytes.fromhex("AAF30100000000000000FF73"))
+        self.coordinator._continuous = True
         self.coordinator.update_state()
-        await self.coordinator.send_command(bytes.fromhex("AAF10000000000000000FF73"))
-        self.async_write_ha_state()
+
+      await self.coordinator.send_command(bytes.fromhex("AAF10000000000000000FF73"))
+
+      self.coordinator._fan_on = False
+      self.coordinator._preset_mode = DEVICE_DEFAULT_FAN_MODE
+      self.coordinator._timer_hours = None
+      self.coordinator._remaining_timer_minutes = 0
+
+      self.coordinator.update_state()
+      self.async_write_ha_state()
 
     async def async_set_preset_mode(self, preset_mode: str):
-        if not self.coordinator._fan_on:
-         return
-        self.coordinator._preset_mode = preset_mode
-        self.coordinator.update_state()
+      if not self.coordinator._fan_on:
+        return
 
-        if preset_mode == DEVICE_FAN_MODE_LOW:
-            command = bytes.fromhex("AAF40100000000000000FF73")
-        elif preset_mode == DEVICE_FAN_MODE_MEDIUM:
-            command = bytes.fromhex("AAF40200000000000000FF73")
-        elif preset_mode == DEVICE_FAN_MODE_HIGH:
-            command = bytes.fromhex("AAF40300000000000000FF73")
-        else:
-            return  #Invalid mode
+      if preset_mode == DEVICE_FAN_MODE_LOW:
+        command = bytes.fromhex("AAF40100000000000000FF73")
+      elif preset_mode == DEVICE_FAN_MODE_MEDIUM:
+        command = bytes.fromhex("AAF40200000000000000FF73")
+      elif preset_mode == DEVICE_FAN_MODE_HIGH:
+        command = bytes.fromhex("AAF40300000000000000FF73")
+      else:
+        _LOGGER.warning("Invalid fan preset mode: %s", preset_mode)
+        return
 
-        await self.coordinator.send_command(command)
-        self.async_write_ha_state()
+      await self.coordinator.send_command(command)
+
+      self.coordinator._preset_mode = preset_mode
+      self.coordinator.update_state()
+      self.async_write_ha_state()
