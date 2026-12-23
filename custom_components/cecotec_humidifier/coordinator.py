@@ -12,6 +12,7 @@ from homeassistant.components.bluetooth import (
     BluetoothChange,
     async_register_callback,
 )
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
@@ -306,10 +307,12 @@ class BLECoordinator(DataUpdateCoordinator):
 
       if not self.client or not self.client.is_connected:
         _LOGGER.warning(
-            "BLE TX skipped (device disconnected): %s",
-            command_hex
+          "BLE TX skipped (device disconnected): %s",
+          command_hex
         )
-        return
+        raise HomeAssistantError(
+          "Cannot send command: Bluetooth device is disconnected"
+        )
 
       try:
         await self.client.write_gatt_char(
