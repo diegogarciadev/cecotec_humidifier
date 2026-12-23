@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import math
 from datetime import datetime, timedelta
@@ -73,6 +74,7 @@ class BLECoordinator(DataUpdateCoordinator):
         self._connected = False
         self._available = False
         self._reconnect_task = None
+        self._shutting_down = False
         self._polling_unsub = None
         self._unsub_bluetooth = None
         self._device_info = self._detect_device_info()
@@ -297,12 +299,12 @@ class BLECoordinator(DataUpdateCoordinator):
           self._stop_polling()
 
         if self.client is None or not self.client.is_connected:
-            _LOGGER.debug("Humidifier %s disconnected, trying to reconnect...", self.address)
-            self._connected = False
-            self._schedule_reconnect()
+          _LOGGER.debug("Humidifier %s disconnected, trying to reconnect...", self.address)
+          self._connected = False
+          self._schedule_reconnect()
         else:
-            _LOGGER.debug("Humidifier %s still connected", self.address)
-            self._connected = True
+          _LOGGER.debug("Humidifier %s still connected", self.address)
+          self._connected = True
 
         _LOGGER.debug("States: available - connected: %s - %s", self._available, self._connected)
         self.async_set_updated_data(self.data)
@@ -324,16 +326,17 @@ class BLECoordinator(DataUpdateCoordinator):
       self.async_set_updated_data(None)
 
     def _schedule_reconnect(self):
-      """Schedule reconnection only if no other attempt is running."""
+      if self._shutting_down:
+        return
 
       if self._connected:
-          return
+        return
 
       if self._reconnect_task and not self._reconnect_task.done():
-          return
+        return
 
       self._reconnect_task = self.hass.async_create_task(
-          self._async_reconnect()
+        self._async_reconnect()
       )
 
     async def _async_reconnect(self):
@@ -350,10 +353,39 @@ class BLECoordinator(DataUpdateCoordinator):
       self.async_set_updated_data(self.data)
 
     async def async_shutdown(self):
-      if self._unsub_bluetooth:
-        self._unsub_bluetooth()
-        self._unsub_bluetooth = None
+      self._shutting_down = True
 
+      # Stop availability polling
+      self._stop_polling()
+
+      # Unregister Bluetooth callback
+      if self._unsub_bluetooth:
+          self._unsub_bluetooth()
+          self._unsub_bluetooth = None
+
+      # Cancel pending reconnection
+      if self._reconnect_task and not self._reconnect_task.done():
+          self._reconnect_task.cancel()
+
+          try:
+              await self._reconnect_task
+          except asyncio.CancelledError:
+              pass
+
+      self._reconnect_task = None
+
+      # Disconnect Bluetooth client
       if self.client:
-        await self.client.disconnect()
-        self.client = None
+          try:
+              if self.client.is_connected:
+                  await self.client.disconnect()
+          except Exception:
+              _LOGGER.exception(
+                  "Error disconnecting humidifier %s",
+                  self.address
+              )
+          finally:
+              self.client = None
+
+      self._connected = False
+      self._available = False
