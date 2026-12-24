@@ -60,79 +60,91 @@ class CecotecHumidifierLight(CoordinatorEntity, LightEntity):
     def device_info(self) -> DeviceInfo:
         return self.coordinator.device_info
     
-    async def async_turn_on(self, **kwargs):   
-        _LOGGER.debug("Light arguments: %s", kwargs)
+    async def async_turn_on(self, **kwargs):
+      _LOGGER.debug("Light arguments: %s", kwargs)
 
-        # Update kwargs values into coordinator
-        if "rgb_color" in kwargs:
-            self.coordinator._rgb_color = kwargs["rgb_color"]
-        if "brightness" in kwargs:
-            self.coordinator._brightness = kwargs["brightness"]
-        if "effect" in kwargs:
-            self.coordinator._effect = kwargs["effect"]
+      if not self.coordinator._light_on:
+        await self.coordinator.send_command(
+          bytes.fromhex("AAF60100000000000000FF73")
+        )
+        self.coordinator._light_on = True
+        self.coordinator.update_state()
 
-        if not self.coordinator._light_on:
-            command = bytes.fromhex("AAF60100000000000000FF73")
-            await self.coordinator.send_command(command)
-            #Start with max bright
-            #self.coordinator._rgb_color = (255, 255, 255)
-            #Start with white color
-            #command = bytes.fromhex("AAFC0600000000000000FF73")
-            #await self.coordinator.send_command(command)
-            self.coordinator._light_on = True
+      if "effect" in kwargs:
+        effect = kwargs["effect"]
 
-        if "effect" in kwargs:
-          if self.coordinator._effect == "red":
-              self.coordinator._rgb_color = (255, 0, 0)
-              command = bytes.fromhex("AAFC0000000000000000FF73")
-          elif self.coordinator._effect == "pink":
-              self.coordinator._rgb_color = (255, 0, 255)
-              command = bytes.fromhex("AAFC0100000000000000FF73")
-          elif self.coordinator._effect == "blue":
-              self.coordinator._rgb_color = (0, 0, 255)
-              command = bytes.fromhex("AAFC0200000000000000FF73")
-          elif self.coordinator._effect == "cyan":
-              self.coordinator._rgb_color = (0, 255, 255)
-              command = bytes.fromhex("AAFC0300000000000000FF73")
-          elif self.coordinator._effect == "green":
-              self.coordinator._rgb_color = (0, 255, 0)
-              command = bytes.fromhex("AAFC0400000000000000FF73")
-          elif self.coordinator._effect == "yellow":
-              self.coordinator._rgb_color = (255, 255, 0)
-              command = bytes.fromhex("AAFC0500000000000000FF73")
-          elif self.coordinator._effect == "white":
-              self.coordinator._rgb_color = (255, 255, 255)
-              command = bytes.fromhex("AAFC0600000000000000FF73")
-          elif self.coordinator._effect == "changing":
-              if self.coordinator.name == BLE_NAME_PATTERN_YOUNGDO_AROMA:
-                  command = bytes.fromhex("AAFC0700000000000000FF73")
-              else:
-                  command = bytes.fromhex("AAFA0000000000000000FF73")   
-          elif self.coordinator._effect == "rhythm":
-              command = bytes.fromhex("AAF80100000000000000FF73")
+        effect_commands = {
+          "red": ("AAFC0000000000000000FF73", (255, 0, 0)),
+          "pink": ("AAFC0100000000000000FF73", (255, 0, 255)),
+          "blue": ("AAFC0200000000000000FF73", (0, 0, 255)),
+          "cyan": ("AAFC0300000000000000FF73", (0, 255, 255)),
+          "green": ("AAFC0400000000000000FF73", (0, 255, 0)),
+          "yellow": ("AAFC0500000000000000FF73", (255, 255, 0)),
+          "white": ("AAFC0600000000000000FF73", (255, 255, 255)),
+        }
+
+        if effect in effect_commands:
+          command_hex, rgb = effect_commands[effect]
+          command = bytes.fromhex(command_hex)
           await self.coordinator.send_command(command)
+          self.coordinator._effect = effect
+          self.coordinator._rgb_color = rgb
 
-        if "brightness" in kwargs:
-            command = f"AAFB{self.coordinator._brightness:02X}00000000000000FF73"
-            command = bytes.fromhex(command)   
-            await self.coordinator.send_command(command)      
-        
-        if "rgb_color" in kwargs:
-            self.coordinator._effect = None
-            r, g, b = self.coordinator._rgb_color
-            command = bytes([0xAA, 0xF7, r, g, b, 0, 0, 0, 0, 0, 0xFF, 0x73])
-            await self.coordinator.send_command(command)
+        elif effect == "changing":
+          if self.coordinator.name == BLE_NAME_PATTERN_YOUNGDO_AROMA:
+            command = bytes.fromhex("AAFC0700000000000000FF73")
+          else:
+            command = bytes.fromhex("AAFA0000000000000000FF73")
+
+          await self.coordinator.send_command(command)
+          self.coordinator._effect = effect
+
+        elif effect == "rhythm":
+          command = bytes.fromhex("AAF80100000000000000FF73")
+          await self.coordinator.send_command(command)
+          self.coordinator._effect = effect
+
+        else:
+          _LOGGER.warning("Unknown light effect: %s", effect)
 
         self.coordinator.update_state()
-        self.async_write_ha_state()
 
-        # Query actual light state for debugging
-        command = bytes.fromhex("AAF90000000000000000FF73")
+      if "brightness" in kwargs:
+        brightness = kwargs["brightness"]
+        command = bytes.fromhex(
+          f"AAFB{brightness:02X}00000000000000FF73"
+        )
         await self.coordinator.send_command(command)
+        self.coordinator._brightness = brightness
+        self.coordinator.update_state()
+
+      if "rgb_color" in kwargs:
+        rgb = kwargs["rgb_color"]
+        r, g, b = rgb
+
+        command = bytes([
+          0xAA, 0xF7, r, g, b,
+          0, 0, 0, 0, 0, 0xFF, 0x73
+        ])
+
+        await self.coordinator.send_command(command)
+        self.coordinator._rgb_color = rgb
+        self.coordinator._effect = None
+        self.coordinator.update_state()
+
+      self.async_write_ha_state()
+
+      # Query actual light state
+      await self.coordinator.send_command(
+        bytes.fromhex("AAF90000000000000000FF73")
+      )
 
     async def async_turn_off(self, **kwargs):
-        self.coordinator._light_on = False
-        self.coordinator._effect = None
-        command = bytes.fromhex("AAF60000000000000000FF73")
-        await self.coordinator.send_command(command)
-        self.async_write_ha_state()
+      command = bytes.fromhex("AAF60000000000000000FF73")
+      await self.coordinator.send_command(command)
+
+      self.coordinator._light_on = False
+      self.coordinator_effect = None
+
+      self.coordinator.update_state()
+      self.async_write_ha_state()
