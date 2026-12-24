@@ -35,6 +35,16 @@ _LOGGER = logging.getLogger(__name__)
 
 SCAN_INTERVAL = timedelta(seconds=60)
 
+LIGHT_PRESET_RGB = {
+  "00": (255, 0, 0),
+  "01": (255, 0, 255),
+  "02": (0, 0, 255),
+  "03": (0, 255, 255),
+  "04": (0, 255, 0),
+  "05": (255, 255, 0),
+  "06": (255, 255, 255),
+}
+
 class BLECoordinator(DataUpdateCoordinator):
     def __init__(self, hass: HomeAssistant, address, name, uuid_notify, uuid_write):
         super().__init__(
@@ -72,6 +82,7 @@ class BLECoordinator(DataUpdateCoordinator):
         self._rgb_color = (255, 255, 255)
         self._brightness = self.max_bright
         self._effect = None
+        self._light_selection = None
         self._connected = False
         self._available = False
         self._reconnect_task = None
@@ -283,19 +294,37 @@ class BLECoordinator(DataUpdateCoordinator):
         #LIGHT SEQUENCE
         #_LOGGER.debug("LIGHT SEQUENCE: %s", int(command[16:18], 16))
         #_LOGGER.debug("LIGHT EFFECT: %s", DEVICE_LIGHT_COLORS[command[16:18]])
-        self._effect = DEVICE_LIGHT_COLORS.get(command[16:18])
-        if self._effect is None:
-          _LOGGER.debug(
-            "Unknown light effect code: %s",
-            command[16:18]
-          )
-        if light_mode == 1:
-            #_LOGGER.debug("Color cambiante")
-            self._rgb_color = (255, 255, 255)
-            self._effect = DEVICE_LIGHT_EFFECT_CHANGING
-        else:
-            if int(command[16:18], 16) > 6:
+        sequence = command[16:18]
+
+        if not self._light_on:
+          self._effect = None
+
+        elif light_mode == 1:
+          self._rgb_color = (255, 255, 255)
+          self._effect = DEVICE_LIGHT_EFFECT_CHANGING
+
+        elif light_mode == 0:
+          if self._light_selection == "rgb":
+            # Custom RGB selected during this session.
+            self._effect = None
+          else:
+            expected_rgb = LIGHT_PRESET_RGB.get(sequence)
+
+            if expected_rgb is not None and self._rgb_color == expected_rgb:
+              self._effect = DEVICE_LIGHT_COLORS.get(sequence)
+            else:
               self._effect = None
+
+              _LOGGER.debug(
+                "RGB does not match preset: sequence=%s, rgb=%s",
+                sequence,
+                self._rgb_color
+              )
+
+        else:
+          self._effect = None
+          _LOGGER.debug("Unhandled light mode: %s", light_mode)
+
       else:
         _LOGGER.debug("Data: %s", command[0:4])
       self.update_state()

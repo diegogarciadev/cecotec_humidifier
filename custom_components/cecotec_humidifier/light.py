@@ -86,9 +86,12 @@ class CecotecHumidifierLight(CoordinatorEntity, LightEntity):
         if effect in effect_commands:
           command_hex, rgb = effect_commands[effect]
           command = bytes.fromhex(command_hex)
+
           await self.coordinator.send_command(command)
+
           self.coordinator._effect = effect
           self.coordinator._rgb_color = rgb
+          self.coordinator._light_selection = "preset"
 
         elif effect == "changing":
           if self.coordinator.name == BLE_NAME_PATTERN_YOUNGDO_AROMA:
@@ -97,12 +100,15 @@ class CecotecHumidifierLight(CoordinatorEntity, LightEntity):
             command = bytes.fromhex("AAFA0000000000000000FF73")
 
           await self.coordinator.send_command(command)
+
           self.coordinator._effect = effect
+          self.coordinator._light_selection = "changing"
 
         elif effect == "rhythm":
           command = bytes.fromhex("AAF80100000000000000FF73")
           await self.coordinator.send_command(command)
           self.coordinator._effect = effect
+          self.coordinator._light_selection = None
 
         else:
           _LOGGER.warning("Unknown light effect: %s", effect)
@@ -128,8 +134,11 @@ class CecotecHumidifierLight(CoordinatorEntity, LightEntity):
         ])
 
         await self.coordinator.send_command(command)
+
         self.coordinator._rgb_color = rgb
         self.coordinator._effect = None
+        self.coordinator._light_selection = "rgb"
+
         self.coordinator.update_state()
 
       self.async_write_ha_state()
