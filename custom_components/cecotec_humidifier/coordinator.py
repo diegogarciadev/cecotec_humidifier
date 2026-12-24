@@ -423,9 +423,24 @@ class BLECoordinator(DataUpdateCoordinator):
       try:
         await self.connect()
       except Exception as err:
-        _LOGGER.warning("Can't connect to humidifier %s: %s", self.address, err)
+        _LOGGER.warning(
+          "Can't connect to humidifier %s: %s",
+          self.address,
+          err
+        )
         self._connected = False
-      _LOGGER.info("Successfully reconnected to humidifier %s", self.address)
+
+      if self._connected:
+        _LOGGER.info(
+          "Successfully reconnected to humidifier %s",
+          self.address
+        )
+      else:
+        _LOGGER.warning(
+          "Reconnection unsuccessful for humidifier %s",
+          self.address
+        )
+
       self.async_set_updated_data(self.data)
 
     async def async_shutdown(self):
