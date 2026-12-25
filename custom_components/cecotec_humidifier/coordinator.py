@@ -457,19 +457,23 @@ class BLECoordinator(DataUpdateCoordinator):
 
     @callback
     def _async_ble_changed(self, device, change):
-      _LOGGER.debug("BLE device: %s", device);
-      _LOGGER.debug("BLE change: %s", change);
-      if change == BluetoothChange.ADVERTISEMENT:
-        _LOGGER.debug("BLE humidifier detected: %s", device.address)
-        self._available = True
-        self._start_polling()
+        if self._shutting_down:
+            return
 
-      if self.client and not self.client.is_connected:
-        _LOGGER.warning("BLE humidifier disconnected")
-        self.device = device
-        self._schedule_reconnect()
+        _LOGGER.debug("BLE device: %s", device)
+        _LOGGER.debug("BLE change: %s", change)
 
-      self.async_set_updated_data(None)
+        if change == BluetoothChange.ADVERTISEMENT:
+            _LOGGER.debug("BLE humidifier detected: %s", device.address)
+
+            self._available = True
+            self._start_polling()
+
+            if self.client is None or not self.client.is_connected:
+                self._connected = False
+                self._schedule_reconnect()
+
+        self.async_set_updated_data(self.data)
 
     def _schedule_reconnect(self):
       if self._shutting_down:

@@ -3,7 +3,6 @@ from homeassistant.components.bluetooth import async_ble_device_from_address
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.helpers import config_validation as cv
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryNotReady
 from .coordinator import BLECoordinator
 from .const import DOMAIN, WRITE_UUID, NOTIFY_UUID
 
@@ -31,13 +30,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):
     hass.data[DOMAIN][entry.entry_id] = {"coordinator": coordinator}
 
     _LOGGER.debug("Cecotec Humidifier entry data: %s", entry.data)
-
-    #Try BLE connection
-    try:
-      await coordinator.connect()
-    except Exception as err:
-      _LOGGER.error("Can't connect to BLE humidifier: %s", err)
-      raise ConfigEntryNotReady from err
 
     #Load entities
     await hass.config_entries.async_forward_entry_setups(
