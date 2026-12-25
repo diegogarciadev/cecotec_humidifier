@@ -86,6 +86,7 @@ class BLECoordinator(DataUpdateCoordinator):
         self._connected = False
         self._available = False
         self._reconnect_task = None
+        self._connect_lock = asyncio.Lock()
         self._shutting_down = False
         self._polling_unsub = None
         self._unsub_bluetooth = None
@@ -143,70 +144,139 @@ class BLECoordinator(DataUpdateCoordinator):
     )
 
     async def connect(self):
-        device = async_ble_device_from_address(
-            self.hass, self.address, connectable=True
-        )
+      async with self._connect_lock:
+          if self._shutting_down:
+              _LOGGER.debug("Skipping BLE connection during shutdown")
+              return
 
-        if not device or device is None:
-          _LOGGER.debug("No BLE device found with address %s", self.address)
-          return
-        
-        def _create_client(*args, **kwargs):
-          return BleakClientWithServiceCache(device, **kwargs)
+          if self.client and self.client.is_connected:
+              _LOGGER.debug("BLE humidifier already connected")
+              self._connected = True
+              return
 
-        _LOGGER.debug(
-           "BLEDevice address=%s name=%s metadata=%s details=%s", 
-           device.address, 
-           getattr(device, "name", None), 
-           getattr(device, "metadata", None), 
-           getattr(device, "details", None)
-        )
-        _LOGGER.info("Connecting via HA Bluetooth...")
+          device = async_ble_device_from_address(
+              self.hass, self.address, connectable=True
+          )
 
-        try:
-            self.client = await establish_connection(
-              _create_client,
-              device,
-              name= device.name,
-              timeout=20,
-            )
-            _LOGGER.info("Client data: %s", self.client)
-        except Exception as err:
-            _LOGGER.error("Failed to connect to %s", device.name)
+          if device is None:
+              _LOGGER.debug(
+                  "No BLE device found with address %s",
+                  self.address
+              )
+              self._connected = False
+              return
+
+          def _create_client(*args, **kwargs):
+              return BleakClientWithServiceCache(device, **kwargs)
+
+          _LOGGER.debug(
+              "BLEDevice address=%s name=%s metadata=%s details=%s",
+              device.address,
+              getattr(device, "name", None),
+              getattr(device, "metadata", None),
+              getattr(device, "details", None)
+          )
+
+          _LOGGER.info("Connecting via HA Bluetooth...")
+
+          self.client = None
+
+          try:
+              client = await establish_connection(
+                  _create_client,
+                  device,
+                  name=device.name,
+                  timeout=20,
+              )
+
+              if self._shutting_down:
+                  if client.is_connected:
+                      await client.disconnect()
+                  return
+
+              if not client.is_connected:
+                _LOGGER.warning("BLE humidifier not connected")
+                self._connected = False
+                self._available = False
+
+                try:
+                    await client.disconnect()
+                except Exception:
+                    _LOGGER.exception(
+                        "Error cleaning up disconnected BLE client %s",
+                        self.address
+                    )
+
+                return
+
+              self.client = client
+              self._available = True
+              self._connected = True
+
+              await self.client.start_notify(
+                  self.uuid_notify,
+                  self._notification_handler
+              )
+
+              now = datetime.now()
+              fecha = now.strftime("%Y-%m-%d %H:%M:%S")
+              _LOGGER.debug("Date to send to device: %s", fecha)
+
+              command = bytes.fromhex(
+                  f"AAE1{now.year:04X}{now.month:02X}{now.day:02X}"
+                  f"{now.hour:02X}{now.minute:02X}{now.second:02X}00FF73"
+              )
+              await self.send_command(command)
+
+              await self.send_command(
+                  bytes.fromhex("AAF50000000000000000FF73")
+              )
+
+              await self.send_command(
+                  bytes.fromhex("AAF90000000000000000FF73")
+              )
+
+              self._start_polling()
+              _LOGGER.info("Connected to BLE humidifier %s", self.address)
+
+          except asyncio.CancelledError:
+            _LOGGER.debug("BLE connection cancelled: %s", self.address)
+
+            if self.client:
+                try:
+                    if self.client.is_connected:
+                        await self.client.disconnect()
+                except Exception:
+                    _LOGGER.exception(
+                        "Error cleaning up cancelled BLE connection %s",
+                        self.address
+                    )
+                finally:
+                    self.client = None
+
             self._connected = False
+            self._available = False
+            raise
 
-        if self.client is None:
-          _LOGGER.warning("BLE humidifier not connected")
-          self._connected = False
-          return
-        else:
-          _LOGGER.info("Client: %s", self.client) 
-          if self.client.is_connected:
-            _LOGGER.info("Connected to BLE huidifier")
-            self._available = True
-            self._connected = True
-            await self.client.start_notify(self.uuid_notify, self._notification_handler)
-            now = datetime.now()
-            fecha = now.strftime("%Y-%m-%d %H:%M:%S")
-            _LOGGER.debug("Date to send to device: %s", fecha)
-            year = int(now.strftime("%Y"))
-            month = int(now.strftime("%m"))
-            day = int(now.strftime("%d"))
-            hours = int(now.strftime("%H"))
-            mins = int(now.strftime("%M"))
-            secs = int(now.strftime("%S"))
-            command = bytes.fromhex(f"AAE1{year:04X}{month:02X}{day:02X}{hours:02X}{mins:02X}{secs:02X}00FF73")
-            await self.send_command(command)
+          except Exception:
+              _LOGGER.exception(
+                  "Failed to initialize BLE connection to %s",
+                  self.address
+              )
+              self._connected = False
 
-            #Query humidifier state
-            command = bytes.fromhex("AAF50000000000000000FF73")
-            await self.send_command(command)
+              if self.client:
+                  try:
+                      if self.client.is_connected:
+                          await self.client.disconnect()
+                  except Exception:
+                      _LOGGER.exception(
+                          "Error cleaning up failed BLE connection"
+                      )
+                  finally:
+                      self.client = None
 
-            #Query light state
-            command = bytes.fromhex("AAF90000000000000000FF73")
-            await self.send_command(command)
-
-        self._start_polling()    
+              raise
 
     def _start_polling(self):
         _LOGGER.debug("Starting polling")
@@ -465,18 +535,18 @@ class BLECoordinator(DataUpdateCoordinator):
 
       self._reconnect_task = None
 
-      # Disconnect Bluetooth client
-      if self.client:
-          try:
-              if self.client.is_connected:
-                  await self.client.disconnect()
-          except Exception:
-              _LOGGER.exception(
-                  "Error disconnecting humidifier %s",
-                  self.address
-              )
-          finally:
-              self.client = None
+      async with self._connect_lock:
+          if self.client:
+              try:
+                  if self.client.is_connected:
+                      await self.client.disconnect()
+              except Exception:
+                  _LOGGER.exception(
+                      "Error disconnecting humidifier %s",
+                      self.address
+                  )
+              finally:
+                  self.client = None
 
-      self._connected = False
-      self._available = False
+          self._connected = False
+          self._available = False
