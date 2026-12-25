@@ -445,11 +445,24 @@ class BLECoordinator(DataUpdateCoordinator):
           self._stop_polling()
 
         if self.client is None or not self.client.is_connected:
-          _LOGGER.debug("Humidifier %s disconnected, trying to reconnect...", self.address)
           self._connected = False
-          self._schedule_reconnect()
+
+          if self._available:
+            _LOGGER.debug(
+                "Humidifier %s detected but disconnected, trying to reconnect...",
+                self.address
+            )
+            self._schedule_reconnect()
+          else:
+            _LOGGER.debug(
+                "Humidifier %s not detected, waiting for Bluetooth advertisement",
+                self.address
+            )
         else:
-          _LOGGER.debug("Humidifier %s still connected", self.address)
+          _LOGGER.debug(
+              "Humidifier %s still connected",
+              self.address
+          )
           self._connected = True
 
         _LOGGER.debug("States: available - connected: %s - %s", self._available, self._connected)
