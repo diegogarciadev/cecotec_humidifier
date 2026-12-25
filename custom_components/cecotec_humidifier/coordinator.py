@@ -179,7 +179,17 @@ class BLECoordinator(DataUpdateCoordinator):
 
           _LOGGER.info("Connecting via HA Bluetooth...")
 
-          self.client = None
+          if self.client:
+            try:
+                if self.client.is_connected:
+                    await self.client.disconnect()
+            except Exception:
+                _LOGGER.exception(
+                    "Error cleaning up previous BLE client %s",
+                    self.address
+                )
+            finally:
+                self.client = None
 
           try:
               client = await establish_connection(
@@ -437,12 +447,23 @@ class BLECoordinator(DataUpdateCoordinator):
           self._available = True
         else:
           _LOGGER.debug("Device not exist")
-          if self._available:
-            _LOGGER.warning("Humidifier %s out of BT range", self.address)
-          self._available = False
-          self._connected = False
-          self.client = None 
-          self._stop_polling()
+
+          if self.client and self.client.is_connected:
+              _LOGGER.debug(
+                  "Humidifier %s connected despite missing advertisements",
+                  self.address
+              )
+              self._available = True
+          else:
+              if self._available:
+                  _LOGGER.warning(
+                      "Humidifier %s out of BT range",
+                      self.address
+                  )
+
+              self._available = False
+              self._connected = False
+              self._stop_polling()
 
         if self.client is None or not self.client.is_connected:
           self._connected = False
