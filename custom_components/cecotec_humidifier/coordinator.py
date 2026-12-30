@@ -135,13 +135,15 @@ class BLECoordinator(DataUpdateCoordinator):
       else:
         self.manufacturer = GENERIC_MANUFACTURER
 
+      mac_suffix = self.address.replace(":", "")[-4:].upper()
+
       return DeviceInfo(
         identifiers={(DOMAIN, self.address)},
         connections={("bluetooth", self.address)},
         manufacturer=self.manufacturer,
         model=self.name,
-        name=self.name
-    )
+        name=f"{self.manufacturer} {self.name} {mac_suffix}"
+      )
 
     async def connect(self):
       async with self._connect_lock:
