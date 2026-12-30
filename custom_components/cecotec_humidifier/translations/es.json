@@ -12,12 +12,14 @@
       },
       "user": {
         "title": "Configuración",
-        "description": "Esta integración se configura autoáticamente."
+        "description": "Esta integración se configura automáticamente mediante el descubrimiento Bluetooth."
       }
     },
     "abort": {
       "no_devices_found": "No se encontraron dispositivos Bluetooth compatibles.",
-      "bluetooth_only": "Esta integración solo se añade automáticamente mediante Bluetooth."
+      "bluetooth_only": "Esta integración solo puede configurarse mediante el descubrimiento Bluetooth.",
+      "not_supported": "Este dispositivo Bluetooth no es compatible.",
+      "already_configured": "Este dispositivo ya está configurado."
     }
   },
   "entity": {
@@ -63,7 +65,7 @@
               "gray": "Gris",
               "orange": "Naranja",
               "changing": "Color Cambiante",
-              "rhythm": "Ritmica"
+              "rhythm": "Rítmico"
             }
           }
         }

@@ -4,20 +4,22 @@
     "step": {
       "bluetooth": {
         "title": "{name} ({address})",
-        "description": "¿Quieres añadir el dispositivo {name} a Home Assistant?"
+        "description": "Do you want to add {name} to Home Assistant?"
       },
       "discovery_confirm": {
         "title": "{name} ({address})",
-        "description": "¿Quieres añadir el dispositivo {name} a Home Assistant?"
+        "description": "Do you want to add {name} to Home Assistant?"
       },
       "user": {
         "title": "Configuration",
-        "description": "This integration is automatically configured."
+        "description": "This integration is configured automatically through Bluetooth discovery."
       }
     },
     "abort": {
-      "no_devices_found": "No compatible Bluetooth devices found.",
-      "bluetooth_only": "This integration is only added automatically via Bluetooth."
+      "no_devices_found": "No compatible Bluetooth devices were found.",
+      "bluetooth_only": "This integration can only be configured through Bluetooth discovery.",
+      "not_supported": "This Bluetooth device is not supported.",
+      "already_configured": "This device is already configured."
     }
   },
   "entity": {
@@ -92,6 +94,9 @@
     "sensor": {
       "humidifier_remaining_timer": {
         "name": "Remaining Timer"
+      },
+      "humidifier_status": {
+        "name": "Timer Status"
       }
     },
     "switch": {
@@ -99,9 +104,5 @@
         "name": "Continuous Mode"
       }
     }
-  },
-  "error": {
-    "general" : "GENERAL",
-    "error_general" : "ERROR GENERAL"
   }
 }

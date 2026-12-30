@@ -1,97 +1,66 @@
-# Cecotec & Youngdo Humidifier – Home Assistant Custom Integration
+# Cecotec & Youngdo Humidifier for Home Assistant
 
-This custom Home Assistant integration allows you to control compatible **Cecotec** and **Youngdo** humidifiers directly from Home Assistant.
+Unofficial custom integration for controlling compatible Cecotec and Youngdo aroma humidifiers over **Bluetooth Low Energy (BLE)**.
 
-The integration focuses on core humidifier and lighting features exposed by these devices, including humidity control, fan speeds, timers, and advanced lighting modes such as color effects and music-reactive lighting via Bluetooth.
+> **Status:** Under active development. Tested with a **Cecotec PureAroma 550**, advertised as `Aroma`. Other models and firmware versions are not guaranteed to work.
 
----
+## Features
 
-## 🔎 Device Discovery & Configuration
+- Humidifier power on/off and three fan presets.
+- Continuous/intermittent operation and timer selection.
+- Light power, RGB colors, brightness, fixed-color presets and color-changing effect.
+- Bluetooth availability and connection status, remaining timer information.
+- Rhythm/music-reactive mode is device-dependent and has not been validated on every model.
 
-This integration performs **automatic device discovery** on the local network and automatically adds supported devices to Home Assistant.
+This integration does **not** currently offer humidity setpoint control.
 
-⚠️ **Important:**  
-This integration **does not provide a configuration flow (Config Flow)**.
+## Requirements
 
-No UI-based setup or configuration screen is available at this time.
+- Home Assistant with the **Bluetooth** integration enabled.
+- A working, connectable Bluetooth adapter or Bluetooth proxy with access to the humidifier.
+- A compatible device advertising one of the supported Bluetooth names.
 
----
+## Installation via HACS / Home Assistant Community Store
 
-## ✨ Features
+1. Open HACS (or the integrations Marketplace, where supported).
+2. Add `https://github.com/diegogarciadev/cecotec_humidifier` as a **custom integration repository** if it is not yet listed.
+3. Install **Cecotec & Youngdo Humidifier** and restart Home Assistant.
+4. Power the humidifier and ensure Home Assistant can discover its BLE advertisements.
+5. Open **Settings → Devices & services**, find the discovered device and confirm its setup.
 
-### 💧 Humidifier Control
-- Turn the humidifier **on / off**
-- Control **3 fan speeds**
-- **Timer** support
-- Enable or disable **continuous mode**
+The current configuration flow is **Bluetooth-discovery only**. Manual entry of a MAC address is not yet supported. A device that is already configured is not added twice.
 
-### 💡 Light Control
-- Turn the light **on / off**
-- **Fixed color** mode
-- **Color changing effect**
-- **Music reactive mode** (light reacts to Bluetooth audio rhythm)
+## Manual installation
 
----
+Copy `custom_components/cecotec_humidifier/` from this repository into your Home Assistant configuration directory as `config/custom_components/cecotec_humidifier/`. Restart Home Assistant, then confirm the discovered device in **Settings → Devices & services**.
 
-## 🎵 Music Reactive Lighting
+## Bluetooth behavior and limitations
 
-When **rhythm light mode** is enabled, the humidifier light reacts to the rhythm of audio played through the device’s Bluetooth connection.
+- The integration can load while the humidifier is unreachable; entities may remain unavailable until a BLE connection is established.
+- Availability (Bluetooth discovery) and connection are separate states.
+- A device known from Home Assistant's Bluetooth history is not necessarily reachable at that instant.
+- The timer's `off` option currently powers off the humidifier; it is **not** a verified timer-only cancellation command.
+- Custom RGB and fixed presets may not be distinguishable from BLE state alone after a restart.
+- Only one active BLE connection may be possible: close the official app if it is holding the connection.
 
-> ℹ️ Make sure your phone or audio source is connected to the humidifier via Bluetooth.
+## Development and tests
 
----
+Run the isolated regression tests from the repository root:
 
-## 🧩 Supported Devices
+```bash
+python3 -m unittest discover -s tests -v
+```
 
-- Cecotec humidifiers
-- Youngdo humidifiers
+Tests use simulated BLE clients and extracted coordinator methods; they do not replace real-device validation. A known cancellation cleanup scenario remains marked as an expected failure.
 
-> ⚠️ **Note:** Device compatibility may vary depending on firmware and model.  
-> This integration has been tested only with specific devices (Cecotec PureAroma 550).
+## Support
 
----
+Report issues at [GitHub Issues](https://github.com/diegogarciadev/cecotec_humidifier/issues), including Home Assistant version, device model, relevant logs and reproduction steps. Redact private addresses and tokens before posting.
 
-## 📦 Installation
+## Disclaimer
 
-### Option 1: Manual Installation
+This project is not affiliated with, endorsed by, or officially connected to Cecotec or Youngdo. All trademarks belong to their respective owners.
 
-1. Download or clone this repository.
-2. Copy the integration folder into your Home Assistant `custom_components` directory:
+### Asset attribution
 
-   ```text
-   config/
-   └── custom_components/
-       └── cecotec_humidifier/
-           ├── __init__.py
-           ├── manifest.json
-           ├── light.py
-           ├── fan.py
-           └── ...
-3. Restart Home Assistant.
-
----
-
-## 🚧 Known Limitations
-
-- Limited number of tested device models
-- Bluetooth music mode depends on device firmware
-
----
-
-## 🛠️ Development Status
-
-This integration is under active development.
-
-### Planned improvements
-
-- Add alarm support
-- Expanded device compatibility
-- Improved error handling
-
----
-
-## 📄 Disclaimer
-
-This project is **not affiliated**, **associated**, **authorized**, **endorsed by**, or in any way officially connected with **Cecotec** or **Youngdo**, or any of their subsidiaries or affiliates.
-
-All product names, logos, brands, and trademarks mentioned are the property of their respective owners.
+Visual in this file was generated with Microsoft Copilot.

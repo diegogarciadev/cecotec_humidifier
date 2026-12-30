@@ -1,6 +1,6 @@
 {
   "domain": "cecotec_humidifier",
-  "name": "Humidificador Youngdo/Cecotec",
+  "name": "Cecotec & Youngdo Humidifier",
   "bluetooth": [
     {
       "local_name": "Aroma"
@@ -12,11 +12,16 @@
       "local_name": "youngdo-Aroma"
     }
   ],
-  "codeowners": ["@diegogarcia_dev"],
+  "codeowners": [
+    "@diegogarciadev"
+  ],
   "config_flow": true,
-  "dependencies": ["bluetooth"],
+  "dependencies": [
+    "bluetooth"
+  ],
   "documentation": "https://github.com/diegogarciadev/cecotec_humidifier",
+  "issue_tracker": "https://github.com/diegogarciadev/cecotec_humidifier/issues",
   "iot_class": "local_push",
-  "requirements": [],  
+  "requirements": [],
   "version": "1.0.4"
 }
