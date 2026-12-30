@@ -12,6 +12,9 @@
       "local_name": "youngdo-Aroma"
     }
   ],
+  "categories": [
+    "climate.air_purifiers_humidifiers"
+  ],
   "codeowners": [
     "@diegogarciadev"
   ],
@@ -20,8 +23,8 @@
     "bluetooth"
   ],
   "documentation": "https://github.com/diegogarciadev/cecotec_humidifier",
-  "issue_tracker": "https://github.com/diegogarciadev/cecotec_humidifier/issues",
   "iot_class": "local_push",
+  "issue_tracker": "https://github.com/diegogarciadev/cecotec_humidifier/issues",
   "requirements": [],
   "version": "1.0.4"
 }
