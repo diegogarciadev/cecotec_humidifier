@@ -60,7 +60,3 @@ Report issues at [GitHub Issues](https://github.com/diegogarciadev/cecotec_humid
 ## Disclaimer
 
 This project is not affiliated with, endorsed by, or officially connected to Cecotec or Youngdo. All trademarks belong to their respective owners.
-
-### Asset attribution
-
-Visual in this file was generated with Microsoft Copilot.
