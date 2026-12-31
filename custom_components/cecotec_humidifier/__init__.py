@@ -1,5 +1,8 @@
 import logging
+from pathlib import Path
 from homeassistant.components.bluetooth import async_ble_device_from_address
+from homeassistant.components.frontend import add_extra_js_url
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.helpers import config_validation as cv
 from homeassistant.core import HomeAssistant
@@ -10,7 +13,19 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 _LOGGER = logging.getLogger(__name__)
 
+FRONTEND_URL = "/cecotec_humidifier/frontend"
+CARDS_JS = "cecotec-humidifier-cards.js"
+CARDS_VERSION = "0.1.0"
+
 async def async_setup(hass, config):
+    await hass.http.async_register_static_paths([
+        StaticPathConfig(
+            FRONTEND_URL,
+            str(Path(__file__).parent / "frontend"),
+            False,
+        )
+    ])
+    add_extra_js_url(hass, f"{FRONTEND_URL}/{CARDS_JS}?v={CARDS_VERSION}")
     return True
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):

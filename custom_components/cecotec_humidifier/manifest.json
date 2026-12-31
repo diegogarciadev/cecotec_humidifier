@@ -19,9 +19,7 @@
     "@diegogarciadev"
   ],
   "config_flow": true,
-  "dependencies": [
-    "bluetooth"
-  ],
+  "dependencies": ["bluetooth", "frontend", "http"],
   "documentation": "https://github.com/diegogarciadev/cecotec_humidifier",
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/diegogarciadev/cecotec_humidifier/issues",
