@@ -49,6 +49,13 @@ const I18N = {
     white: "Blanco", gray: "Gris", orange: "Naranja", changing: "Cambiante", rhythm: "Rítmico",
     card_h_name: "Cecotec Humidificador", card_h_desc: "Encendido, intensidad, temporizador y modo continuo.",
     card_l_name: "Cecotec Luz", card_l_desc: "Luz, brillo, color y efectos del humidificador.",
+    quick_actions: "Acciones rápidas",
+    gentle_mist: "Nebulización suave",
+    max_mist: "Nebulización máxima",
+    ambient_light: "Luz ambiente",
+    turn_off_all: "Apagar todo",
+    card_a_name: "Cecotec Acciones rápidas",
+    card_a_desc: "Acciones predefinidas para el humidificador.",
   },
   en: {
     humidifier: "Humidifier", light: "Light", on: "On", off: "Off",
@@ -66,6 +73,13 @@ const I18N = {
     white: "White", gray: "Gray", orange: "Orange", changing: "Changing", rhythm: "Rhythm",
     card_h_name: "Cecotec Humidifier", card_h_desc: "Power, intensity, timer and continuous mode.",
     card_l_name: "Cecotec Light", card_l_desc: "Humidifier light, brightness, colour and effects.",
+    quick_actions: "Quick actions",
+    gentle_mist: "Gentle mist",
+    max_mist: "Maximum mist",
+    ambient_light: "Ambient light",
+    turn_off_all: "Turn everything off",
+    card_a_name: "Cecotec Quick Actions",
+    card_a_desc: "Predefined humidifier actions.",
   },
 };
 
@@ -144,6 +158,42 @@ const STYLE = `
   .bt { display:flex; align-items:center; gap:6px; font-size:.82rem; color:var(--secondary-text-color); }
   .bt i { width:8px; height:8px; border-radius:50%; display:inline-block; }
   .msg { color:var(--secondary-text-color); padding:8px 0; }
+  .quick-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .quick-button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 92px;
+    padding: 12px;
+    border: 1px solid var(--divider-color);
+    border-radius: 14px;
+    background: var(--secondary-background-color);
+    color: var(--primary-text-color);
+    font: inherit;
+    cursor: pointer;
+    text-align: center;
+  }
+
+  .quick-button ha-icon {
+    color: var(--primary-color);
+  }
+
+  .quick-button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .quick-button:not(:disabled):active {
+    background: var(--primary-color);
+    color: var(--text-primary-color, #fff);
+  }
 `;
 
 class CecotecBaseCard extends HTMLElement {
@@ -381,6 +431,93 @@ class CecotecLightCard extends CecotecBaseCard {
   }
 }
 
+class CecotecQuickActionsCard extends CecotecBaseCard {
+  _render() {
+    if (!this._guard("fan")) return;
+
+    const h = this._hass;
+
+    const actions = [
+      {
+        id: "gentle_mist",
+        icon: "mdi:weather-fog"
+      },
+      {
+        id: "max_mist",
+        icon: "mdi:weather-windy"
+      },
+      {
+        id: "ambient_light",
+        icon: "mdi:lightbulb-on"
+      },
+      {
+        id: "turn_off_all",
+        icon: "mdi:power-off"
+      }
+    ];
+
+    const connected =
+      this._state("connected")?.state === "on";
+
+    const buttons = actions.map((action) => `
+      <button
+        type="button"
+        class="quick-button"
+        data-action="${action.id}"
+        ${!connected ? "disabled" : ""}
+      >
+        <ha-icon icon="${action.icon}"></ha-icon>
+        <span>${esc(t(h, action.id))}</span>
+      </button>
+    `).join("");
+
+    this._shell(`
+      <div class="head">
+        <div class="badge">
+          <ha-icon icon="mdi:lightning-bolt"></ha-icon>
+        </div>
+
+        <div class="title">
+          <div class="name">
+            ${esc(t(h, "quick_actions"))}
+          </div>
+          <div class="sub">
+            ${esc(this._deviceName())}
+          </div>
+        </div>
+      </div>
+
+      <div class="quick-grid">
+        ${buttons}
+      </div>
+
+      ${this._btHtml()}
+    `);
+
+    this.shadowRoot
+      .querySelectorAll("[data-action]")
+      .forEach((button) => {
+        button.addEventListener("click", async () => {
+          if (button.disabled) return;
+
+          button.disabled = true;
+
+          try {
+            await this._call(
+              DOMAIN,
+              button.dataset.action,
+              {
+                device_id: this._config.device
+              }
+            );
+          } finally {
+            button.disabled = false;
+          }
+        });
+      });
+  }
+}
+
 class CecotecCardEditor extends HTMLElement {
   setConfig(config) {
     this._config = { ...config };
@@ -415,12 +552,24 @@ const define = (tag, cls) => { if (!customElements.get(tag)) customElements.defi
 define("cecotec-humidifier-card", CecotecHumidifierCard);
 define("cecotec-light-card", CecotecLightCard);
 define("cecotec-card-editor", CecotecCardEditor);
+define("cecotec-quick-actions-card", CecotecQuickActionsCard);
 
 window.customCards = window.customCards || [];
 const uiLang = (navigator.language || "en").toLowerCase().startsWith("es") ? "es" : "en";
-for (const [type, n, d] of [["cecotec-humidifier-card", "card_h_name", "card_h_desc"], ["cecotec-light-card", "card_l_name", "card_l_desc"]]) {
+for (const [type, n, d] of [
+  ["cecotec-humidifier-card", "card_h_name", "card_h_desc"],
+  ["cecotec-light-card", "card_l_name", "card_l_desc"],
+  ["cecotec-quick-actions-card", "card_a_name", "card_a_desc"]
+]) {
   if (!window.customCards.some((c) => c.type === type)) {
-    window.customCards.push({ type, name: I18N[uiLang][n], description: I18N[uiLang][d], preview: true, documentationURL: "https://github.com/diegogarciadev/cecotec_humidifier" });
+    window.customCards.push({
+      type,
+      name: I18N[uiLang][n],
+      description: I18N[uiLang][d],
+      preview: true,
+      documentationURL:
+        "https://github.com/diegogarciadev/cecotec_humidifier"
+    });
   }
 }
 console.info(`%c CECOTEC-CARDS %c ${CARD_VERSION} `, "background:#03a9f4;color:#fff", "background:#444;color:#fff");

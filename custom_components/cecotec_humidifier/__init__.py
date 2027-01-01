@@ -8,6 +8,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.core import HomeAssistant
 from .coordinator import BLECoordinator
 from .const import DOMAIN, WRITE_UUID, NOTIFY_UUID
+from .services import async_setup_services
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -26,6 +27,7 @@ async def async_setup(hass, config):
         )
     ])
     add_extra_js_url(hass, f"{FRONTEND_URL}/{CARDS_JS}?v={CARDS_VERSION}")
+    async_setup_services(hass)
     return True
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):

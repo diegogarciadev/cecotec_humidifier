@@ -1,1 +1,47 @@
+gentle_mist:
+  name: Nebulización suave
+  description: Activa la nebulización baja en modo continuo y apaga la iluminación.
+  fields:
+    device_id:
+      name: Dispositivo
+      description: Humidificador Cecotec.
+      required: true
+      selector:
+        device:
+          integration: cecotec_humidifier
 
+max_mist:
+  name: Nebulización máxima
+  description: Activa la nebulización alta en modo continuo y apaga la iluminación.
+  fields:
+    device_id:
+      name: Dispositivo
+      description: Humidificador Cecotec.
+      required: true
+      selector:
+        device:
+          integration: cecotec_humidifier
+
+ambient_light:
+  name: Luz ambiente
+  description: Apaga la nebulización y enciende la luz blanca al 50 %.
+  fields:
+    device_id:
+      name: Dispositivo
+      description: Humidificador Cecotec.
+      required: true
+      selector:
+        device:
+          integration: cecotec_humidifier
+
+turn_off_all:
+  name: Apagar todo
+  description: Apaga el humidificador y la iluminación.
+  fields:
+    device_id:
+      name: Dispositivo
+      description: Humidificador Cecotec.
+      required: true
+      selector:
+        device:
+          integration: cecotec_humidifier
