@@ -16,7 +16,7 @@ _LOGGER = logging.getLogger(__name__)
 
 FRONTEND_URL = "/cecotec_humidifier/frontend"
 CARDS_JS = "cecotec-humidifier-cards.js"
-CARDS_VERSION = "0.1.0"
+CARDS_VERSION = "1.1.0"
 
 async def async_setup(hass, config):
     await hass.http.async_register_static_paths([

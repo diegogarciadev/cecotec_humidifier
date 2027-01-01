@@ -5,7 +5,7 @@
  * Entities are resolved from the selected device (no entity_id typing).
  */
 const DOMAIN = "cecotec_humidifier";
-const CARD_VERSION = "0.1.0";
+const CARD_VERSION = "1.1.0";
 
 const KEYS = {
   fan: "humidifier_fan",
